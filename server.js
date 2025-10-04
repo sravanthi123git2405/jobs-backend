@@ -15,11 +15,11 @@ const JOBS_FILE = path.join(__dirname, "jobs.json");
 app.use(express.json());
 app.use(cookieParser());
 
-// ✅ Allow multiple origins (local + GitHub Pages + Vercel/Netlify etc.)
+// ✅ CORS setup
 const allowedOrigins = [
   "http://localhost:3000",
-  "https://sravanthi123git2405.github.io", // your GitHub Pages frontend
-  "https://your-frontend.vercel.app"      // if deployed on Vercel/Netlify
+  "https://sravanthi123git2405.github.io", // GitHub Pages
+  "https://your-frontend.vercel.app",      // Netlify/Vercel
 ];
 
 app.use(
@@ -38,11 +38,8 @@ app.use(
 // ------------------ Users helpers ------------------
 function readUsers() {
   try {
-    if (!fs.existsSync(USERS_FILE)) {
-      fs.writeFileSync(USERS_FILE, "[]", "utf-8"); // create if missing
-    }
-    const data = fs.readFileSync(USERS_FILE, "utf-8");
-    return JSON.parse(data);
+    if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, "[]", "utf-8");
+    return JSON.parse(fs.readFileSync(USERS_FILE, "utf-8"));
   } catch (err) {
     console.error("Error reading users:", err);
     return [];
@@ -55,8 +52,7 @@ function writeUsers(users) {
 
 // ------------------ JWT middleware ------------------
 function authenticateToken(req, res, next) {
-  const token =
-    req.cookies.token || req.headers["authorization"]?.split(" ")[1];
+  const token = req.cookies.token || req.headers["authorization"]?.split(" ")[1];
   if (!token) return res.status(401).json({ error_msg: "Token not provided" });
 
   jwt.verify(token, JWT_SECRET, (err, user) => {
@@ -69,14 +65,12 @@ function authenticateToken(req, res, next) {
 // ------------------ Registration ------------------
 app.post("/users/register", async (req, res) => {
   const { username, password, name } = req.body;
-  if (!username || !password || !name) {
+  if (!username || !password || !name)
     return res.status(400).json({ error_msg: "All fields are required" });
-  }
 
   const users = readUsers();
-  if (users.find((u) => u.username === username)) {
+  if (users.find((u) => u.username === username))
     return res.status(409).json({ error_msg: "Username already exists" });
-  }
 
   const hashedPassword = await bcrypt.hash(password, 10);
   const newUser = {
@@ -89,7 +83,6 @@ app.post("/users/register", async (req, res) => {
 
   users.push(newUser);
   writeUsers(users);
-
   res.status(201).json({ message: "User registered successfully" });
 });
 
@@ -102,18 +95,12 @@ app.post("/users/login", async (req, res) => {
   const users = readUsers();
   const user = users.find((u) => u.username === username);
   if (!user)
-    return res
-      .status(404)
-      .json({ error_msg: "User not found. Please signup first." });
+    return res.status(404).json({ error_msg: "User not found. Please signup first." });
 
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) return res.status(401).json({ error_msg: "Invalid password" });
 
-  const token = jwt.sign(
-    { username: user.username, role: user.role },
-    JWT_SECRET,
-    { expiresIn: "1y" }
-  );
+  const token = jwt.sign({ username: user.username, role: user.role }, JWT_SECRET, { expiresIn: "1y" });
   res.cookie("token", token, { httpOnly: false, maxAge: 3600000 }); // 1 hour
   res.json({ message: "Login successful", token });
 });
@@ -129,8 +116,7 @@ app.get("/users/profile", authenticateToken, (req, res) => {
       name: user.name,
       username: user.username,
       role: user.role,
-      profile_image_url:
-        "https://assets.ccbp.in/frontend/react-js/male-avatar-img.png",
+      profile_image_url: "https://assets.ccbp.in/frontend/react-js/male-avatar-img.png",
       short_bio: "Lead Software Developer & AI/ML enthusiast",
     },
   });
@@ -138,9 +124,7 @@ app.get("/users/profile", authenticateToken, (req, res) => {
 
 // ------------------ Jobs ------------------
 let jobs = [];
-if (fs.existsSync(JOBS_FILE)) {
-  jobs = JSON.parse(fs.readFileSync(JOBS_FILE, "utf-8"));
-}
+if (fs.existsSync(JOBS_FILE)) jobs = JSON.parse(fs.readFileSync(JOBS_FILE, "utf-8"));
 
 app.get("/jobs", authenticateToken, (req, res) => {
   let filteredJobs = [...jobs];
@@ -156,8 +140,7 @@ app.get("/jobs", authenticateToken, (req, res) => {
   if (minimum_package) {
     const minPackage = parseInt(minimum_package, 10);
     filteredJobs = filteredJobs.filter((job) => {
-      const jobPackage =
-        parseFloat(job.package_per_annum.replace(/\s*LPA/i, "")) * 1000000;
+      const jobPackage = parseFloat(job.package_per_annum.replace(/\s*LPA/i, "")) * 1000000;
       return jobPackage >= minPackage;
     });
   }
