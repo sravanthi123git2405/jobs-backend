@@ -7,15 +7,18 @@ const fs = require('fs');
 const path = require('path');
 
 const app = express();
-const JWT_SECRET = 'your_secret_key_here'; // replace with strong secret
+const JWT_SECRET = 'your_secret_key_here'; // change in production
 const USERS_FILE = path.join(__dirname, 'users.json');
-const JOBS_FILE = path.join(__dirname, 'jobs.json'); // make sure you have jobs.json
+const JOBS_FILE = path.join(__dirname, 'jobs.json');
 
 // ------------------ Middleware ------------------
 app.use(express.json());
 app.use(cookieParser());
 app.use(cors({
-  origin: 'http://localhost:3000', // your React frontend
+  origin: [
+    "http://localhost:3000",                   // local dev
+    "https://sravanthi123git2405.github.io"    // GitHub Pages frontend
+  ],
   credentials: true
 }));
 
@@ -121,7 +124,6 @@ app.get('/jobs', authenticateToken, (req, res) => {
   let filteredJobs = [...jobs];
   const { employment_type, minimum_package, search } = req.query;
 
-  // Filter by employment type
   if (employment_type) {
     const types = employment_type.split(',');
     filteredJobs = filteredJobs.filter(job =>
@@ -129,16 +131,14 @@ app.get('/jobs', authenticateToken, (req, res) => {
     );
   }
 
-  // Filter by minimum package
   if (minimum_package) {
     const minPackage = parseInt(minimum_package, 10);
     filteredJobs = filteredJobs.filter(job => {
-      const jobPackage = parseFloat(job.package_per_annum.replace(/\s*LPA/i, '')) * 1000000;
+      const jobPackage = parseFloat(job.package_per_annum.replace(/\s*LPA/i, '')) * 100000;
       return jobPackage >= minPackage;
     });
   }
 
-  // Filter by search
   if (search) {
     const searchLower = search.toLowerCase();
     filteredJobs = filteredJobs.filter(job =>
@@ -151,14 +151,15 @@ app.get('/jobs', authenticateToken, (req, res) => {
   res.json({ jobs: filteredJobs, total: filteredJobs.length });
 });
 
-app.get("/jobs/:id", (req, res) => {
+// Get job by ID
+app.get("/jobs/:id", authenticateToken, (req, res) => {
   const { id } = req.params;
-  const job = jobs.find(j => j.id === parseInt(id));
+  const job = jobs.find(j => j.id === id); // FIX: compare as string
   if (!job) return res.status(404).json({ error: "Job not found" });
 
-  const similarJobs = jobs.filter(j => j.id !== parseInt(id)).slice(0, 3);
+  const similarJobs = jobs.filter(j => j.id !== id).slice(0, 3);
   res.json({ job_details: job, similar_jobs: similarJobs });
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.listen(PORT, () => console.log(`✅ Server running on port ${PORT}`));
